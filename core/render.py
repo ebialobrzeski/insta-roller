@@ -360,5 +360,3 @@ def preview_presets(rec: Recording, mount: Mount, at_s: float, size: tuple[int, 
     return sheet
 
 
-def clear_cache(work: Path) -> None:
-    shutil.rmtree(work / "shots", ignore_errors=True)

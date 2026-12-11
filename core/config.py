@@ -10,6 +10,20 @@ from pydantic import BaseModel, ConfigDict
 PROFILES_DIR = Path(__file__).resolve().parent.parent / "profiles"
 
 
+
+def read_env(path: Path) -> dict[str, str]:
+    """KEY=value lines of a .env file."""
+    values = {}
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return values
+    for line in lines:
+        name, sep, value = line.strip().partition("=")
+        if sep and not name.startswith("#"):
+            values[name.removeprefix("export ").strip()] = value.strip().strip("\"'")
+    return values
+
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

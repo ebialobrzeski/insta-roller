@@ -36,7 +36,7 @@ from pathlib import Path
 import numpy as np
 
 from . import blocked
-from .config import PROFILES_DIR, Mount, Preset, Profile, Theme, load_theme
+from .config import PROFILES_DIR, Mount, Preset, Profile, Theme, load_theme, read_env
 from .contracts import Keyframe, ReelPlan, Scene, Shot
 from .framing import frame_shot
 from .ingest import fingerprint
@@ -425,14 +425,7 @@ def list_models(timeout: float = 15.0, engine: str = "openrouter") -> list[dict]
 
 def setting(env_name: str) -> str:
     """A value from the environment, else from the .env file in the app's folder; "" when neither has it."""
-    value = os.environ.get(env_name, "")
-    env = PROFILES_DIR.parent / ".env"
-    if not value and env.exists():
-        for line in env.read_text(encoding="utf-8", errors="replace").splitlines():
-            name, _, found = line.partition("=")
-            if name.strip() == env_name:
-                value = found.strip().strip("\"'")
-    return value
+    return os.environ.get(env_name, "") or read_env(PROFILES_DIR.parent / ".env").get(env_name, "")
 
 
 def api_key() -> str:
@@ -602,19 +595,27 @@ def request_body(batch: list[dict], profile: Profile, mount: Mount, title: str, 
     return body
 
 
+def answer_json(text: str, key: str) -> list:
+    """The list under `key` in the model's JSON answer. An answer that cannot be read raises
+    Unavailable, so it is not cached as if the model had found nothing."""
+    match = re.search(r"\{.*\}", text, re.S)
+    try:
+        rows = json.loads(match.group(0))[key]
+    except (AttributeError, ValueError, KeyError, TypeError):
+        rows = None
+    if not isinstance(rows, list):
+        raise Unavailable(f"the model's answer cannot be read: {text[:120]!r}")
+    return rows
+
+
 def parse_reply(text: str, batch: list[dict], profile: Profile, mount: Mount, showy: bool,
                 accents_left: int, person_left: int) -> dict[int, tuple[list[str], str, dict, list[str]]]:
     """Per shot: (view names in order, why, the model's own views by name, the views of the
     lower picture of a split frame). Camera paths that are not valid for their shot are
     ignored; showpieces and person shots are rationed."""
-    match = re.search(r"\{.*\}", text, re.S)
-    try:
-        rows = json.loads(match.group(0))["shots"] if match else []
-    except (ValueError, KeyError, TypeError):
-        rows = []
     known = {item["shot"].index: item for item in batch}
     out = {}
-    for row in rows if isinstance(rows, list) else []:
+    for row in answer_json(text, "shots"):
         try:
             item = known[int(row["shot"])]
             shot, names = item["shot"], item["names"]
@@ -656,11 +657,9 @@ def parse_reply(text: str, batch: list[dict], profile: Profile, mount: Mount, sh
         except (KeyError, TypeError, ValueError, AttributeError):
             continue
         # The person is rationed: views of them beyond the limit are dropped from the path.
-        if any(shows_person(presets[n], mount) for n in path):
-            if person_left <= 0:
-                path = [n for n in path if not shows_person(presets[n], mount)]
-            else:
-                person_left -= 1
+        person = any(shows_person(presets[n], mount) for n in path)
+        if person and person_left <= 0:
+            path, person = [n for n in path if not shows_person(presets[n], mount)], False
         if not valid_sequence(path, shot, presets):
             continue
         accent = bool(second) or any(n in item["extra"] or (n in own and (presets[n].projection != "flat" or presets[n].roll_turns))
@@ -669,6 +668,7 @@ def parse_reply(text: str, batch: list[dict], profile: Profile, mount: Mount, sh
             if accents_left <= 0:
                 continue
             accents_left -= 1
+        person_left -= person                   # spent only by a shot that is kept
         why = " | ".join(str(row.get(k, "")).strip() for k in ("seen", "why") if row.get(k))[:240]
         out[shot.index] = (path, why, {n: own[n] for n in [*path, *second] if n in own}, second)
     return out
@@ -772,7 +772,10 @@ def poster(engine: str = "openrouter"):
             raise Unavailable(f"{name} did not answer with JSON: {reply.text[:200]}") from None
         if "choices" not in data:               # OpenRouter reports some errors with status 200
             raise Unavailable(f"{name}: {str(data.get('error', data))[:200]}")
-        return data["choices"][0]["message"]["content"] or ""
+        try:
+            return data["choices"][0]["message"]["content"] or ""
+        except (KeyError, IndexError, TypeError):   # e.g. "choices": [] when a content filter trips
+            raise Unavailable(f"{name} answered without text: {str(data)[:200]}") from None
     return post
 
 

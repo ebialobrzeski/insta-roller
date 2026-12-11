@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 import socket
 import subprocess
-import sys
 import threading
 import time
 from pathlib import Path
@@ -21,6 +20,8 @@ import yaml
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
+from core.config import read_env
+
 from .steps import python_exe
 
 ADDRESSES = ("IMMICH_TAILSCALE_ADDRESS", "IMMICH_ADDRESS")      # tried in this order
@@ -30,20 +31,6 @@ LOG_LINES = 40
 
 class Refresh(BaseModel):
     names: list[str]
-
-
-def read_env(path: Path) -> dict[str, str]:
-    """KEY=value lines of a .env file."""
-    values = {}
-    try:
-        lines = Path(path).read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return values
-    for line in lines:
-        name, sep, value = line.strip().partition("=")
-        if sep and not name.startswith("#"):
-            values[name.removeprefix("export ").strip()] = value.strip().strip("\"'")
-    return values
 
 
 def with_scheme(address: str) -> str:

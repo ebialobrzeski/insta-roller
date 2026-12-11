@@ -12,7 +12,6 @@ Costs one request per ten panoramas; off unless ai_framing.scout is on.
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 from . import aiframe
@@ -66,14 +65,9 @@ def request_body(profile: Profile, numbered: list[tuple[int, object, Path]]) -> 
 
 
 def parse_reply(text: str, numbered: list[tuple[int, float, Path]]) -> list[dict]:
-    match = re.search(r"\{.*\}", text, re.S)
-    try:
-        rows = json.loads(match.group(0))["moments"] if match else []
-    except (ValueError, KeyError, TypeError):
-        rows = []
     times = {n: at for n, at, _ in numbered}
     out = []
-    for row in rows if isinstance(rows, list) else []:
+    for row in aiframe.answer_json(text, "moments"):
         try:
             n, score = int(row["n"]), float(row["score"])
             yaw, pitch = float(row.get("yaw", 0.0)), float(row.get("pitch", 0.0))

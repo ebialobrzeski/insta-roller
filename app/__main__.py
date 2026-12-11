@@ -141,7 +141,7 @@ def run(args: argparse.Namespace) -> None:
     if not local:
         print(f"WARNING: listening on {args.host}: there is no login, anyone who can reach this port can use the app.")
 
-    app = create_app(data)
+    app = create_app(data, hosts=("127.0.0.1", "localhost", "::1") if local else ())
     runner = Runner(app.state.queue, work=app.state.work)
 
     class Server(uvicorn.Server):

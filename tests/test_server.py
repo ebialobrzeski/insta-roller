@@ -1033,6 +1033,17 @@ def test_closing_the_window_quits_when_idle_and_asks_when_a_film_is_made():
     assert desktop.close_decision(True, lambda: "stay") == "stay" and desktop.close_decision(True, lambda: None) == "stay"
 
 
+def test_only_this_pc_and_its_own_pages_are_answered(tmp_path):
+    client = TestClient(create_app(tmp_path / "data", stitcher=lambda: None, hosts=("127.0.0.1", "localhost")),
+                        base_url="http://127.0.0.1:8756")
+    assert client.get("/api/settings").status_code == 200
+    assert client.get("/api/settings", headers={"Host": "localhost:8756"}).status_code == 200
+    assert client.get("/api/folders", headers={"Host": "attacker.example:8756"}).status_code == 403    # DNS rebinding
+    assert client.post("/api/jobs/1/cancel", headers={"Origin": "https://attacker.example"}).status_code == 403
+    assert client.post("/api/jobs/1/cancel", headers={"Origin": "http://127.0.0.1:9999"}).status_code == 403
+    assert client.post("/api/jobs/1/cancel", headers={"Origin": "http://127.0.0.1:8756"}).status_code == 404   # our own page
+
+
 def test_start_options_choose_window_browser_or_nothing():
     assert parse([]).mode == "window" and parse(["--browser"]).mode == "browser" and parse(["--no-browser"]).mode == "headless"
     args = parse(["--no-browser", "--port", "9000", "--data", "x", "--host", "0.0.0.0"])

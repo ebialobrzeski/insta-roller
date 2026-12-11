@@ -205,7 +205,3 @@ def turn_about_vertical(imu: np.ndarray) -> np.ndarray:
     return -(imu[:, 4:7] @ up)
 
 
-def gravity_tilt(imu: np.ndarray) -> tuple[float, float]:
-    """(pitch, roll) in degrees of the mean gravity direction in the camera frame."""
-    ax, ay, az = imu[:, 1:4].mean(0)
-    return (float(np.degrees(np.arctan2(ax, np.hypot(ay, az)))), float(np.degrees(np.arctan2(ay, az))))

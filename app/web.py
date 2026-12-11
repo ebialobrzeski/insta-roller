@@ -25,7 +25,7 @@ from typing import Literal
 
 import yaml
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -318,11 +318,12 @@ def default_data_dir() -> Path:
 
 def create_app(data: str | Path | None = None, profiles: str | Path | None = None,
                people: str | Path | None = None, env_file: str | Path | None = None,
-               stitcher=find_stitcher, runner=run_subprocess) -> FastAPI:
+               stitcher=find_stitcher, runner=run_subprocess, hosts: tuple[str, ...] = ()) -> FastAPI:
     """`data`: the app's folder (queue.db, settings.json). `profiles`: the profiles the CLI uses,
     edited in place. `people`: the people.json whose names the form offers and "Osoby" refreshes.
     `env_file`: where the Immich address and key are, besides the environment. `stitcher`: returns
-    the Media SDK stitcher or None. `runner`: runs the Immich export, as app.runner.run_subprocess."""
+    the Media SDK stitcher or None. `runner`: runs the Immich export, as app.runner.run_subprocess.
+    `hosts`: when given, the only names the app answers to, e.g. 127.0.0.1 and localhost."""
     data = Path(data or default_data_dir())
     profiles = Path(profiles or PROFILES_DIR)
     people_file = Path(people or REPO / "people.json")
@@ -330,6 +331,17 @@ def create_app(data: str | Path | None = None, profiles: str | Path | None = Non
     queue = Queue(data / "queue.db")
     app = FastAPI(title="insta-roller", docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.state.queue, app.state.data, app.state.profiles = queue, data, profiles
+
+    if hosts:
+        @app.middleware("http")
+        async def this_pc_only(request, call_next):
+            """No login, so: no other site name (DNS rebinding: a web page that points its own name at
+            127.0.0.1 and reads files through the app) and no requests sent by pages of other sites."""
+            host = request.headers.get("host", "")
+            origin = request.headers.get("origin")
+            if host.rsplit(":", 1)[0].strip("[]") not in hosts or (origin and origin != f"http://{host}"):
+                return JSONResponse({"detail": "Dostęp tylko z tego komputera"}, 403)
+            return await call_next(request)
 
     # --- helpers ----------------------------------------------------------
     def settings() -> dict:

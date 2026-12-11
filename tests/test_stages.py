@@ -461,6 +461,12 @@ def test_ai_openrouter_aims_the_camera_itself_and_bad_answers_are_ignored(scenes
         {"shot": 5, "views": [letter["wing_left"], {"yaw": 175, "pitch": 5, "fov": 100}]}]})
     found = aiframe.parse_reply(reply, batch, profile, mount, False, 1, 1)
     assert sorted(found) == [1, 4, 5] and found[5][0] == ["wing_left"]      # the second pilot view is dropped from its path
+    reply = json.dumps({"shots": [{"shot": 1, "views": [letter["planet"], letter["pilot_close"]]},       # two projections: rejected
+                                  {"shot": 2, "views": [letter["pilot_close"]]}]})
+    found = aiframe.parse_reply(reply, batch, profile, mount, False, 1, 1)
+    assert 1 not in found and found[2][0] == ["pilot_close"]           # a rejected shot spends no pilot allowance
+    with pytest.raises(aiframe.Unavailable):
+        aiframe.parse_reply("I cannot help with that.", batch, profile, mount, False, 1, 1)
     # With the flight log, a view may be held on the world; a shot may be a split frame.
     held = [{**b, "world": True} for b in batch[:2]]
     reply = json.dumps({"shots": [
@@ -529,6 +535,44 @@ def test_ai_engine_that_cannot_run_keeps_the_theme_framing(scenes, profile, moun
     said = []
     out = aiframe.apply(reel, scenes, profile, mount, theme, SimpleNamespace(work=tmp_path), progress=said.append)
     assert out == reel and "OPENROUTER_API_KEY" in said[0]
+
+
+def test_ai_answer_that_cannot_be_read_is_not_cached(scenes, profile, mount, tmp_path, monkeypatch):
+    from core import aiframe
+    theme, reel = _ai_reel(profile, mount, scenes)
+    profile = profile.model_copy(deep=True)
+    profile.ai_framing.engine = "openrouter"
+    monkeypatch.setattr(aiframe, "_stills", lambda shot, presets, ctx, folder: {})
+    monkeypatch.setattr(aiframe, "_pano", lambda shot, ctx, folder, part=0.5: None)
+    monkeypatch.setattr(aiframe, "request_body", lambda *a, **k: {"messages": [{"content": []}]})
+    monkeypatch.setattr(aiframe, "blocked_zones", lambda *a, **k: {})
+    asked = []
+
+    def post(body):
+        asked.append(body)
+        return '{"shots": [{"shot": 1, "views": ["A"'          # cut off at the token limit
+    said = []
+    for _ in range(2):
+        out = aiframe.apply(reel, scenes, profile, mount, theme, SimpleNamespace(work=tmp_path), progress=said.append, post=post)
+        assert out == reel and "cannot be read" in said[-1]
+    assert len(asked) == 2                                          # asked again: nothing was cached
+
+
+def test_ai_reply_without_text_is_unavailable_not_a_crash(monkeypatch):
+    import httpx
+    from core import aiframe
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test")
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: SimpleNamespace(status_code=200, json=lambda: {"choices": []}, text=""))
+    with pytest.raises(aiframe.Unavailable):
+        aiframe.poster()({})
+
+
+def test_env_file_is_read_the_same_for_every_key(tmp_path, monkeypatch):
+    from core import aiframe
+    (tmp_path / ".env").write_text("# keys\nexport OPENROUTER_API_KEY='sk-1'\nIMMICH_API_KEY=im\n", encoding="utf-8")
+    monkeypatch.setattr(aiframe, "PROFILES_DIR", tmp_path / "profiles")
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    assert aiframe.api_key() == "sk-1"
 
 
 def test_overlay_can_sit_lower_than_the_safe_zone():

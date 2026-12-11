@@ -13,7 +13,6 @@ in the frame the views are aimed in.
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 import numpy as np
@@ -71,13 +70,9 @@ def clear(zones: list[dict], yaw: float, pitch: float, fov: float, aspect: float
 
 
 def parse(text: str) -> list[dict]:
-    match = re.search(r"\{.*\}", text, re.S)
-    try:
-        rows = json.loads(match.group(0))["zones"] if match else []
-    except (ValueError, KeyError, TypeError):
-        rows = []
+    from .aiframe import answer_json            # aiframe imports this module
     out = []
-    for row in rows if isinstance(rows, list) else []:
+    for row in answer_json(text, "zones"):
         try:
             y0, y1 = float(row["yaw"][0]), float(row["yaw"][1])
             p0, p1 = sorted((float(row["pitch"][0]), float(row["pitch"][1])))
