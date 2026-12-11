@@ -135,11 +135,13 @@ const toggle = (key, title, text) => h("label", {class: "switch"},
 // Who frames the shots: this film's choice, else the Settings, else the profile.
 const aiDefault = () => { const p = profile() || {}, m = meta.ai || {}; return {engine: m.ai_framing || p.ai || "off", model: m.ai_model || p.ai_model || "", reasoning: m.ai_reasoning || p.ai_reasoning || 0}; };
 const aiEngine = () => w.ai || aiDefault().engine;
-let aiModels;                                   // undefined = not asked, null = loading, [] = no list
+const isRemote = e => e === "openrouter" || e === "omniroute";
+let aiModels, aiModelsOf;                       // undefined = not asked, null = loading, [] = no list; of which engine
 async function loadModels() {
-  if (aiModels !== undefined || aiEngine() !== "openrouter") return;
-  aiModels = null;
-  try { aiModels = (await api("/api/ai/models")).models || []; } catch { aiModels = []; }
+  const engine = aiEngine();
+  if ((aiModels !== undefined && aiModelsOf === engine) || !isRemote(engine)) return;
+  aiModels = null; aiModelsOf = engine;
+  try { aiModels = (await api(`/api/ai/models?engine=${engine}`)).models || []; } catch { aiModels = []; }
   if (w && w.step === 2) draw();
 }
 
@@ -180,7 +182,7 @@ function settingsBlock() {
   const opt = (value, text, chosen) => h("option", {value, selected: value === chosen}, text);
   const overlayOn = w.overlay == null ? !!p.overlay : w.overlay;
   const qName = QUALITIES.find(x => x[0] === q.value)[1];
-  const aiName = {off: "stałe kadry", local: "AI na tym komputerze", openrouter: "AI przez internet"}[engine];
+  const aiName = {off: "stałe kadry", local: "AI na tym komputerze", openrouter: "AI przez internet", omniroute: "AI przez OmniRoute"}[engine];
   const chosenModel = (aiModels || []).find(m => m.id === (w.aiModel || ai.model));
   const line = [`jakość: ${qName.toLowerCase()}`, `kadry: ${aiName}`, flight() ? `dane lotu na obrazie: ${overlayOn ? "tak" : "nie"}` : null,
                 w.auto ? "bez sprawdzania ujęć" : null].filter(Boolean).join(" · ");
@@ -203,17 +205,18 @@ function settingsBlock() {
         h("label", {class: "field"}, "Kto wybiera kadry",
           h("select", {onchange: e => { w.ai = e.target.value; loadModels(); draw(); }},
             [["off", "Stałe kadry, zawsze takie same dla danego rodzaju rolki"], ["local", "AI na tym komputerze: nic nie wychodzi do internetu"],
-             ["openrouter", "AI przez internet (OpenRouter): najlepszy wybór, płatne"]]
+             ["openrouter", "AI przez internet (OpenRouter): najlepszy wybór, płatne"], ["omniroute", "AI przez Twoją bramkę OmniRoute"]]
               .map(([value, text]) => h("option", {value, selected: value === engine}, text))),
           h("small", {class: "muted"}, engine === "openrouter" ? "AI ogląda każde ujęcie dookoła i samo ustawia kamerę. Małe klatki z nagrania są wysyłane do OpenRouter."
+            : engine === "omniroute" ? "Jak AI przez internet, ale przez Twoją bramkę OmniRoute (OMNIROUTE_URL w pliku .env). Wybierz model, który widzi obrazy."
             : engine === "local" ? "Model na tym komputerze wybiera najładniejszy z gotowych kadrów. Nie rozumie sceny tak jak AI przez internet."
             : "Kamera patrzy zawsze tam, gdzie przewiduje rodzaj rolki.")),
-        engine === "openrouter" && h("label", {class: "field mt"}, "Model AI",
+        isRemote(engine) && h("label", {class: "field mt"}, "Model AI",
           h("input", {type: "text", list: "ai-models", value: w.aiModel, placeholder: ai.model, autocomplete: "off", spellcheck: "false",
             oninput: e => { w.aiModel = e.target.value.trim(); }, onchange: () => draw()}),
-          h("datalist", {id: "ai-models"}, (aiModels || []).map(m => h("option", {value: m.id}, `${m.name}${m.reasoning ? " · z namysłem" : ""} · $${m.prompt_usd_per_m} za mln tokenów`))),
+          h("datalist", {id: "ai-models"}, (aiModels || []).map(m => h("option", {value: m.id}, `${m.name}${m.reasoning ? " · z namysłem" : ""}${m.prompt_usd_per_m == null ? "" : ` · $${m.prompt_usd_per_m} za mln tokenów`}`))),
           h("small", {class: "muted"}, aiModels === null ? "Wczytuję listę modeli…" : aiModels && aiModels.length ? `Puste pole: ${ai.model}. Zacznij pisać, żeby wybrać inny.` : "Wpisz nazwę modelu, np. anthropic/claude-haiku-5.5.")),
-        engine === "openrouter" && h("label", {class: "field mt"}, "Ile AI może się namyślać (tokeny)",
+        isRemote(engine) && h("label", {class: "field mt"}, "Ile AI może się namyślać (tokeny)",
           h("input", {type: "number", min: 0, max: 200000, step: 1000, inputmode: "numeric", value: w.aiReasoning, placeholder: String(ai.reasoning),
             oninput: e => { w.aiReasoning = e.target.value; }}),
           h("small", {class: "muted"}, chosenModel && !chosenModel.reasoning ? "Ten model nie potrafi się namyślać: liczba zostanie pominięta."
@@ -310,8 +313,8 @@ async function submit() {
     mode: flight() ? "day" : w.mode, people,
     overlay: w.overlay == null || w.overlay === !!p.overlay ? null : w.overlay,
     ai_framing: w.ai && w.ai !== ai.engine ? w.ai : null,
-    ai_model: engine === "openrouter" && w.aiModel && w.aiModel !== ai.model ? w.aiModel : "",
-    ai_reasoning: engine === "openrouter" && w.aiReasoning !== "" && +w.aiReasoning !== ai.reasoning ? +w.aiReasoning : null,
+    ai_model: isRemote(engine) && w.aiModel && w.aiModel !== ai.model ? w.aiModel : "",
+    ai_reasoning: isRemote(engine) && w.aiReasoning !== "" && +w.aiReasoning !== ai.reasoning ? +w.aiReasoning : null,
     review: !w.auto, shots: w.shots, films: w.films, quality: quality().value,
   }});
   const auto = w.auto;

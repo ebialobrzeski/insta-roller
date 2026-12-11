@@ -213,6 +213,7 @@ export function problemText(job) {
     [/No camera files/i, "W tym folderze nie ma nagrań z kamery (.insv, .lrv) ani gotowych plików .mp4. Sprawdź, czy wybrany jest właściwy folder."],
     [/No reel could be planned/i, "W nagraniu nie ma momentów pasujących do wybranych rolek. Wybierz inne rodzaje rolek albo „Skrót lotu”."],
     [/mixes projections/i, "W jednym ujęciu są kadry o różnych projekcjach (zwykła, planeta, rybie oko). Otwórz ujęcia i zmień jeden z kadrów."],
+    [/OmniRoute/i, "Nie udało się połączyć z AI przez OmniRoute. Sprawdź, czy bramka działa, adres OMNIROUTE_URL i klucz OMNIROUTE_API_KEY w pliku .env, oraz czy wybrany model widzi obrazy."],
     [/OPENROUTER_API_KEY|OpenRouter/i, "Nie udało się połączyć z AI (OpenRouter). Sprawdź klucz w Ustawieniach albo wybierz stałe kadry."],
     [/CUDA|out of memory|nvenc/i, "Karta graficzna odmówiła pracy (zwykle brak pamięci). Zamknij inne programy korzystające z karty i spróbuj ponownie."],
     [/needs the stitcher/i, "Najlepsza jakość wymaga programu do sklejania Media SDK, którego tu nie ma. Wybierz jakość „Dobra”."],

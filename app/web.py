@@ -66,7 +66,7 @@ class JobOptions(BaseModel):
     mode: Literal["day", "trip", "both"] = "day"
     people: list[str] = []
     overlay: bool | None = None
-    ai_framing: Literal["off", "local", "openrouter"] | None = None   # None = as the profile says
+    ai_framing: Literal["off", "local", "openrouter", "omniroute"] | None = None   # None = as the profile says
     ai_model: str = Field("", max_length=120, pattern=r"^[\w.:/@-]*$")  # OpenRouter model; empty = as the profile says
     ai_reasoning: int | None = Field(None, ge=0, le=200_000)          # reasoning tokens; None = as the profile says
     ai_scout: bool | None = None            # the AI also looks through the whole recording for sights
@@ -89,7 +89,7 @@ class Settings(BaseModel):
     quality: Literal["auto", "best", "good", "fast"] = "auto"   # what the "Nowy film" form starts with
     people_names: list[str] = []            # names exported from Immich; empty = the holiday profile's people
     # Who frames the shots, unless a job says otherwise: "" = as the profile says (fixed framings).
-    ai_framing: Literal["", "off", "local", "openrouter"] = ""
+    ai_framing: Literal["", "off", "local", "openrouter", "omniroute"] = ""
     ai_model: str = Field("", max_length=120, pattern=r"^[\w.:/@-]*$")
     ai_reasoning: int = Field(0, ge=0, le=200_000)
     ai_scout: bool = False                  # with the remote AI: look through the whole recording for sights
@@ -568,15 +568,15 @@ def create_app(data: str | Path | None = None, profiles: str | Path | None = Non
     ai_models: dict = {}
 
     @app.get("/api/ai/models")
-    def ai_model_list():
-        """Vision models OpenRouter offers, for the wizard's list. Read once per run of the app."""
-        if "items" not in ai_models:
+    def ai_model_list(engine: Literal["openrouter", "omniroute"] = "openrouter"):
+        """Vision models OpenRouter / OmniRoute offers, for the wizard's list. Read once per run of the app."""
+        if engine not in ai_models:
             from core import aiframe
             try:
-                ai_models["items"] = aiframe.list_models()
+                ai_models[engine] = aiframe.list_models(engine=engine)
             except aiframe.Unavailable as error:
                 return {"models": [], "error": str(error)}
-        return {"models": ai_models["items"]}
+        return {"models": ai_models[engine]}
 
     @app.get("/api/jobs")
     def jobs():
@@ -601,7 +601,7 @@ def create_app(data: str | Path | None = None, profiles: str | Path | None = Non
             options["ai_model"] = chosen["ai_model"]
         if options["ai_reasoning"] is None and chosen["ai_reasoning"]:
             options["ai_reasoning"] = chosen["ai_reasoning"]
-        if options["ai_scout"] is None and chosen["ai_scout"] and options["ai_framing"] == "openrouter":
+        if options["ai_scout"] is None and chosen["ai_scout"] and options["ai_framing"] in ("openrouter", "omniroute"):
             options["ai_scout"] = True
         current = queue.find(str(folder))
         if options["out"].strip():

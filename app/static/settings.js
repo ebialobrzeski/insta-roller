@@ -5,7 +5,7 @@ import * as form from "./settings_form.js";
 
 const QUALITY = [["auto", "Automatycznie"], ["best", "Najlepsza"], ["good", "Dobra"], ["fast", "Szybki podgląd"]];
 const FILES = [["profiles", "Zestawy ustawień (lot, urlop)"], ["mounts", "Zamocowania kamery i kadry"], ["themes", "Rodzaje rolek"]];
-const ENGINES = [["", "Stałe kadry"], ["local", "AI na tym komputerze"], ["openrouter", "AI przez internet"]];
+const ENGINES = [["", "Stałe kadry"], ["local", "AI na tym komputerze"], ["openrouter", "AI przez internet"], ["omniroute", "AI przez OmniRoute"]];
 let advanced = false;
 
 async function loadFile() {
@@ -42,26 +42,31 @@ export async function show(view) {
   const model = h("input", {type: "text", list: "s-models", value: s.ai_model, autocomplete: "off", spellcheck: "false", placeholder: "anthropic/claude-haiku-5.5", "aria-label": "Model AI"});
   const models = h("datalist", {id: "s-models"});
   const thinking = h("input", {type: "number", min: 0, max: 200000, step: 1000, inputmode: "numeric", value: s.ai_reasoning || "", placeholder: "0", "aria-label": "Ile AI może się namyślać, w tokenach", style: "max-width:140px"});
-  const remote = h("div", {hidden: s.ai_framing !== "openrouter"},
-    h("p", {class: state.ai_key ? "muted" : "problem", style: "font-size:13px;margin-top:12px"}, state.ai_key
+  const isRemote = v => v === "openrouter" || v === "omniroute";
+  const omniNote = h("p", {class: "muted", style: "font-size:13px;margin-top:12px", hidden: s.ai_framing !== "omniroute"},
+    "AI przez Twoją bramkę OmniRoute. Adres: OMNIROUTE_URL w pliku .env (puste: http://localhost:20128/v1), klucz: OMNIROUTE_API_KEY, jeśli bramka go wymaga. Model wpisz taki, jaki podaje OmniRoute, np. auto/vision, i taki, który widzi obrazy.");
+  const keyNote = h("p", {class: state.ai_key ? "muted" : "problem", style: "font-size:13px;margin-top:12px", hidden: s.ai_framing === "omniroute"}, state.ai_key
       ? "Klucz do OpenRouter jest ustawiony. AI dostaje małe klatki z nagrania i opis ujęć; bez danych GPS i nazw plików."
-      : h("span", {}, h("b", {}, "Brakuje klucza do OpenRouter."), "Dopisz linię OPENROUTER_API_KEY=… do pliku .env w folderze aplikacji i uruchom ją ponownie. Bez klucza rolki powstaną ze stałymi kadrami.")),
+      : h("span", {}, h("b", {}, "Brakuje klucza do OpenRouter."), "Dopisz linię OPENROUTER_API_KEY=… do pliku .env w folderze aplikacji i uruchom ją ponownie. Bez klucza rolki powstaną ze stałymi kadrami."));
+  const remote = h("div", {hidden: !isRemote(s.ai_framing)}, keyNote, omniNote,
     h("label", {class: "field mt"}, "Model", model, models,
-      h("small", {class: "muted"}, "Puste pole: anthropic/claude-haiku-5.5. Zacznij pisać, żeby wybrać inny z listy OpenRouter.")),
+      h("small", {class: "muted"}, "Puste pole: anthropic/claude-haiku-5.5. Zacznij pisać, żeby wybrać inny z listy.")),
     h("label", {class: "field mt"}, "Ile AI może się namyślać (tokeny)", thinking,
       h("small", {class: "muted"}, "0 = odpowiada od razu. Więcej = lepiej przemyślane rolki, ale drożej i dłużej.")),
     h("label", {class: "switch mt"}, h("input", {type: "checkbox", checked: !!s.ai_scout, onchange: e => put({ai_scout: e.target.checked}, "Zapisano")}),
       h("span", {}, "AI szuka też zabytków i widoków w całym nagraniu",
         h("small", {}, "Pokazuję modelowi całą panoramę co półtorej minuty lotu albo co 20 sekund klipu z urlopu, a on wskazuje to, co warto pokazać: wieżę, katedrę, port, jezioro. Bez tego momenty wybierają same czujniki, które nie wiedzą, co jest w kadrze. Kilka do kilkunastu dodatkowych zapytań."))),
     h("button", {class: "btn mt", type: "button", onclick: () => put({ai_model: model.value.trim(), ai_reasoning: +thinking.value || 0}, "Zapisano ustawienia AI")}, "Zapisz"));
-  const fill = guard(async () => { if (models.children.length) return; const list = (await api("/api/ai/models")).models || []; models.replaceChildren(...list.map(m => h("option", {value: m.id}, `${m.name}${m.reasoning ? " · z namysłem" : ""} · $${m.prompt_usd_per_m} za mln tokenów`))); });
-  if (s.ai_framing === "openrouter") fill();
+  const fill = guard(async engine => { const list = (await api(`/api/ai/models?engine=${engine}`)).models || []; models.replaceChildren(...list.map(m => h("option", {value: m.id}, `${m.name}${m.reasoning ? " · z namysłem" : ""}${m.prompt_usd_per_m == null ? "" : ` · $${m.prompt_usd_per_m} za mln tokenów`}`))); });
+  if (isRemote(s.ai_framing)) fill(s.ai_framing);
   const engine = h("div", {class: "seg", role: "radiogroup", "aria-label": "Kto wybiera kadry", style: "flex-wrap:wrap"}, ENGINES.map(([value, text]) =>
     h("button", {type: "button", role: "radio", "aria-checked": String((s.ai_framing === "off" ? "" : s.ai_framing) === value), onclick: async e => {
       await put({ai_framing: value}, "Zapisano");
       for (const b of engine.children) b.setAttribute("aria-checked", String(b === e.currentTarget));
-      remote.hidden = value !== "openrouter";
-      if (value === "openrouter") fill();
+      remote.hidden = !isRemote(value);
+      keyNote.hidden = value === "omniroute";
+      omniNote.hidden = value !== "omniroute";
+      if (isRemote(value)) fill(value);
     }}, text)));
 
   view.replaceChildren(

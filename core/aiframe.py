@@ -14,6 +14,9 @@ of the shot. Two engines can judge them:
               the whole film in mind. Showpieces (small planet, fisheye, roll)
               and shots of the pilot / holder are rationed.
               The stills leave the PC; needs OPENROUTER_API_KEY.
+  omniroute   the same, through your own OmniRoute gateway (any OpenAI-compatible
+              router): OMNIROUTE_URL (default http://localhost:20128/v1) and,
+              if the gateway asks for one, OMNIROUTE_API_KEY.
 
 The choice replaces `framing` of the shots in the reel plan. Anything going
 wrong (no model, no key, no network) leaves the theme's own framing in place.
@@ -45,6 +48,8 @@ CLIP_FILES = {"tokenizer.json": "tokenizer.json", "text_model.onnx": "onnx/text_
               "vision_model.onnx": "onnx/vision_model.onnx"}
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 KEY_ENV = "OPENROUTER_API_KEY"
+OMNIROUTE_URL = "http://localhost:20128/v1"     # OmniRoute's own default
+REMOTE = ("openrouter", "omniroute")            # engines that send the stills to a vision model behind an API
 BATCH = 30                      # shots per request: a whole reel, so the model sees the film as one
 MIN_VIEW_S = 2.5                # a view in a sequence needs at least this long
 ANSWER_TOKENS = 8000           # room for the answer itself, on top of the reasoning budget
@@ -394,38 +399,56 @@ def choose_local(items: list[tuple[Shot, list[list[str]], dict[str, Path]]], pro
 
 
 # --- remote engine: OpenRouter -------------------------------------------------------------
-def list_models(timeout: float = 15.0) -> list[dict]:
+def list_models(timeout: float = 15.0, engine: str = "openrouter") -> list[dict]:
     """Models on OpenRouter that accept pictures: [{"id", "name", "reasoning", "prompt_usd_per_m"}], newest first.
     The list is public; no key is sent."""
     import httpx
+    url, headers, name = _endpoint(engine)
     try:
-        data = httpx.get("https://openrouter.ai/api/v1/models", timeout=timeout).json()["data"]
-    except (httpx.HTTPError, ValueError, KeyError) as error:
-        raise Unavailable(f"the model list of OpenRouter cannot be read ({type(error).__name__})") from None
+        data = httpx.get(url.rsplit("/chat/", 1)[0] + "/models", headers=headers, timeout=timeout).json()["data"]
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
+        raise Unavailable(f"the model list of {name} cannot be read ({type(error).__name__})") from None
     out = []
     for m in sorted(data, key=lambda m: -(m.get("created") or 0)):
-        if "image" not in (m.get("architecture") or {}).get("input_modalities", []):
+        if "image" not in (m.get("architecture") or {}).get("input_modalities", ["image"]):  # unknown = may see
             continue
         try:
             price = round(float((m.get("pricing") or {}).get("prompt") or 0) * 1e6, 2)
         except (TypeError, ValueError):
             price = 0.0
+        if "pricing" not in m:                  # OmniRoute lists no prices
+            price = None
         out.append({"id": m["id"], "name": m.get("name") or m["id"],
                     "reasoning": "reasoning" in (m.get("supported_parameters") or []), "prompt_usd_per_m": price})
     return out
 
 
-def api_key() -> str:
-    key = os.environ.get(KEY_ENV, "")
+def setting(env_name: str) -> str:
+    """A value from the environment, else from the .env file in the app's folder; "" when neither has it."""
+    value = os.environ.get(env_name, "")
     env = PROFILES_DIR.parent / ".env"
-    if not key and env.exists():
+    if not value and env.exists():
         for line in env.read_text(encoding="utf-8", errors="replace").splitlines():
-            name, _, value = line.partition("=")
-            if name.strip() == KEY_ENV:
-                key = value.strip().strip("\"'")
+            name, _, found = line.partition("=")
+            if name.strip() == env_name:
+                value = found.strip().strip("\"'")
+    return value
+
+
+def api_key() -> str:
+    key = setting(KEY_ENV)
     if not key:
         raise Unavailable(f"no {KEY_ENV} in the environment or in .env")
     return key
+
+
+def _endpoint(engine: str) -> tuple[str, dict, str]:
+    """(chat completions URL, headers, name for messages) of a remote engine."""
+    if engine == "omniroute":
+        key = setting("OMNIROUTE_API_KEY")       # a gateway on this PC may run without one
+        base = (setting("OMNIROUTE_URL") or OMNIROUTE_URL).rstrip("/")
+        return base + "/chat/completions", {"Authorization": f"Bearer {key}"} if key else {}, "OmniRoute"
+    return OPENROUTER_URL, {"Authorization": f"Bearer {api_key()}", "X-Title": "insta-roller"}, "OpenRouter"
 
 
 def sheet(stills: dict[str, Path], letters: dict[str, str]) -> bytes:
@@ -730,23 +753,25 @@ def together(jobs: list, done=None, workers: int = ASK_AT_ONCE) -> list:
         return list(pool.map(one, jobs))
 
 
-def poster():
-    """post(body) -> the model's answer as text, through OpenRouter with the key from the environment or .env."""
+def poster(engine: str = "openrouter"):
+    """post(body) -> the model's answer as text, through OpenRouter or OmniRoute with the key from the environment or .env."""
     import httpx
-    key = api_key()
+    url, headers, name = _endpoint(engine)
 
     def post(body: dict) -> str:
         try:
             with waiting():
-                reply = httpx.post(OPENROUTER_URL, json=body, timeout=300,
-                                   headers={"Authorization": f"Bearer {key}", "X-Title": "insta-roller"})
+                reply = httpx.post(url, json=body, timeout=300, headers=headers)
         except httpx.HTTPError as error:
-            raise Unavailable(f"OpenRouter cannot be reached ({type(error).__name__})") from None
+            raise Unavailable(f"{name} cannot be reached ({type(error).__name__})") from None
         if reply.status_code != 200:
-            raise Unavailable(f"OpenRouter answered {reply.status_code}: {reply.text[:200]}")
-        data = reply.json()
+            raise Unavailable(f"{name} answered {reply.status_code}: {reply.text[:200]}")
+        try:
+            data = reply.json()
+        except ValueError:
+            raise Unavailable(f"{name} did not answer with JSON: {reply.text[:200]}") from None
         if "choices" not in data:               # OpenRouter reports some errors with status 200
-            raise Unavailable(f"OpenRouter: {str(data.get('error', data))[:200]}")
+            raise Unavailable(f"{name}: {str(data.get('error', data))[:200]}")
         return data["choices"][0]["message"]["content"] or ""
     return post
 
@@ -851,7 +876,7 @@ def _themes(profile: Profile) -> list[Theme]:
 
 def _open(reel: ReelPlan, by_id: dict, profile: Profile, theme: Theme | None, mount: Mount, themes: list[Theme]) -> list[tuple]:
     """(shot, the framings to choose among, the views to show, the showy ones) of every shot an engine decides."""
-    remote = profile.ai_framing.engine == "openrouter"
+    remote = profile.ai_framing.engine in REMOTE
     plans = []
     for shot in reel.shots:
         scene = by_id.get(shot.scene_id)
@@ -867,7 +892,7 @@ def prepare(reels: list[tuple[ReelPlan, Theme | None]], scenes: list[Scene], pro
     """Before the reels are framed one after another (each is told what the others show), do what
     does not depend on that order for all of them at once: decode the moments the model will be
     shown, and ask it what is in the way at every camera position. apply() then finds it all kept."""
-    if profile.ai_framing.engine != "openrouter" or not hasattr(ctx, "recording"):
+    if profile.ai_framing.engine not in REMOTE or not hasattr(ctx, "recording"):
         return
     from . import render
     by_id, themes = {s.id: s for s in scenes}, _themes(profile)
@@ -883,7 +908,7 @@ def prepare(reels: list[tuple[ReelPlan, Theme | None]], scenes: list[Scene], pro
         progress(f"plan: decoding {len(wanted)} moments of {len(shots)} shots for the model")
         render.spheres(wanted, mount, ctx.work, ctx.log, progress=lambda n, of: progress(f"  part {n}/{of}  panorama"))
         progress("plan: asking the model what is in the way of the camera")
-        blocked_zones(shots, scenes, profile, mount, ctx, folder, post or poster(), progress)
+        blocked_zones(shots, scenes, profile, mount, ctx, folder, post or poster(profile.ai_framing.engine), progress)
     except (Unavailable, RuntimeError) as error:        # apply() meets the same trouble and says what follows from it
         progress(f"ai framing: {str(error)[:200]}")
 
@@ -936,7 +961,7 @@ def _apply(reel: ReelPlan, scenes: list[Scene], profile: Profile, mount: Mount, 
         return reel
     by_id = {s.id: s for s in scenes}
     themes = _themes(profile)
-    remote = cfg.engine == "openrouter"
+    remote = cfg.engine in REMOTE
     plans = _open(reel, by_id, profile, theme, mount, themes)
     if not plans:
         return reel
@@ -960,7 +985,7 @@ def _apply(reel: ReelPlan, scenes: list[Scene], profile: Profile, mount: Mount, 
                 if hasattr(ctx, "recording"):
                     render.spheres([(ctx.recording(shot.recording), shot.start_s + shot.duration_s * part, levels.get(shot.scene_id))
                                     for shot, _, _, _ in plans for _, part in MOMENTS], mount, ctx.work, ctx.log)
-                ask = post or poster()
+                ask = post or poster(cfg.engine)
                 zones = blocked_zones([shot for shot, _, _, _ in plans], scenes, profile, mount, ctx, folder, ask, progress)
                 tele = getattr(ctx, "telemetry", None)      # the flight log, for views held on the world
                 world = bool(tele and tele.samples and tele.samples[0].heading_deg is not None)

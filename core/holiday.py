@@ -123,7 +123,7 @@ def analyze(job) -> Scenes:
     fp = fingerprint(*[f for r in recordings for f in r.files], cfg.model_dump_json(),
                      {k: v.base_score for k, v in profile.scene_types.items()}, sorted(profile.people),
                      profile.ai_framing.model_dump_json(include={"scout", "scout_every_holiday_s", "scout_max", "model"})
-                     if profile.ai_framing.scout and profile.ai_framing.engine == "openrouter" else "", 3)
+                     if profile.ai_framing.scout and profile.ai_framing.engine in ("openrouter", "omniroute") else "", 3)
     path = job.path("scenes.json")
     if path.exists() and not job.args.force:
         cached = contracts.read(path, Scenes)
@@ -144,7 +144,7 @@ def analyze(job) -> Scenes:
         kinds = ", ".join(f"{s.type} {s.end_s - s.start_s:.0f}s" for s in found) or "nothing usable"
         lines.append(f"  {day}  {rec.id}  {rec.duration_s:>6.1f}s  {kinds}")
     annotate_people(job, {r.id: r for r in recordings}, scenes)
-    if profile.ai_framing.scout and profile.ai_framing.engine == "openrouter" and scenes:
+    if profile.ai_framing.scout and profile.ai_framing.engine in ("openrouter", "omniroute") and scenes:
         from . import aiframe, scout                # a model looks through the clips for landmarks and views
         print("analyze: looking through the clips for landmarks", flush=True)
         try:

@@ -108,7 +108,7 @@ class Holiday(Strict):
 
 class AiFraming(Strict):
     """A model picks the framing of every shot from the candidates (core/aiframe.py)."""
-    engine: Literal["off", "local", "openrouter"] = "off"
+    engine: Literal["off", "local", "openrouter", "omniroute"] = "off"
     # OpenRouter model, must accept images. Haiku was the cheapest that kept a landmark in frame in our
     # own comparison (Pisa, random panoramas, Nov 2026); Sonnet costs about twelve times as much.
     model: str = "anthropic/claude-haiku-5.5"

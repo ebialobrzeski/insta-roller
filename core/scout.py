@@ -131,7 +131,7 @@ def scout(rec, mount, profile: Profile, scenes: list[Scene], duration_s: float, 
     if cache.exists():
         found = json.loads(cache.read_text(encoding="utf-8"))
     else:
-        post = post or aiframe.poster()
+        post = post or aiframe.poster(cfg.engine)
         render.spheres([(rec, at, level_at(at)) for at in times], mount, work, log)
         numbered = []
         for n, at in enumerate(times, 1):
@@ -181,7 +181,7 @@ def scout_clips(recordings: dict, mount, profile: Profile, scenes: list[Scene], 
     if cache.exists():
         found = json.loads(cache.read_text(encoding="utf-8"))
     else:
-        post = post or aiframe.poster()
+        post = post or aiframe.poster(cfg.engine)
         render.spheres([(recordings[scene.recording], at, scene.attrs.get("level")) for scene, at in wanted], mount, work, log)
         numbered = []
         for n, (scene, at) in enumerate(wanted, 1):

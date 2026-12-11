@@ -187,7 +187,7 @@ def step_analyze(job: Job) -> Scenes:
                      profile.sync.model_dump_json(), job.args.offset, job.args.video_start,
                      job.mount.model_dump_json(include={"calibration"}),
                      profile.ai_framing.model_dump_json(include={"scout", "scout_every_s", "scout_max", "scout_apart_s", "model"})
-                     if profile.ai_framing.scout and profile.ai_framing.engine == "openrouter" else "", 5)
+                     if profile.ai_framing.scout and profile.ai_framing.engine in ("openrouter", "omniroute") else "", 5)
     path = job.path("scenes.json")
     if path.exists() and job.path("telemetry.json").exists() and not job.args.force:
         cached = contracts.read(path, Scenes)
@@ -272,7 +272,7 @@ def step_analyze(job: Job) -> Scenes:
                 scene.attrs["level"] = [float(v) for v in f]
         print(f"analyze: camera position found from its sensors for {len(known)} of {len(scenes)} scenes"
               + ("" if known else "; the mount's fixed angles are used"))
-    if profile.ai_framing.scout and profile.ai_framing.engine == "openrouter" and scenes:
+    if profile.ai_framing.scout and profile.ai_framing.engine in ("openrouter", "omniroute") and scenes:
         from . import aiframe, scout                # a model looks through the whole flight for sights
         print("analyze: looking through the flight for sights", flush=True)
         try:
@@ -324,7 +324,7 @@ def frame_reels(reels: list[tuple[str, ReelPlan, object]], scenes, profile, moun
     from . import aiframe
     apply = apply or aiframe.apply
     if workers is None:                         # a model on this PC is asked one reel at a time
-        workers = aiframe.ASK_AT_ONCE if profile.ai_framing.engine == "openrouter" else 1
+        workers = aiframe.ASK_AT_ONCE if profile.ai_framing.engine in ("openrouter", "omniroute") else 1
     footage = [{s.recording for s in reel.shots} for _, reel, _ in reels]
     after = [[i for i in range(j) if footage[i] & footage[j]] for j in range(len(reels))]
     ready = [threading.Event() for _ in reels]
@@ -553,10 +553,11 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument("--profile", default="auto", help="auto = flight when the folder holds an IGC file, else holiday")
         p.add_argument("--mount", help="camera mount (default: from the profile)")
         p.add_argument("--themes", help="comma-separated reel themes (default: from the profile)")
-        p.add_argument("--ai-framing", choices=["off", "local", "openrouter"],
+        p.add_argument("--ai-framing", choices=["off", "local", "openrouter", "omniroute"],
                        help="a model picks the framing of every shot: local = CLIP on this PC, "
                             "openrouter = a vision model via the OpenRouter API (stills leave the PC; "
-                            "needs OPENROUTER_API_KEY). Default: from the profile")
+                            "needs OPENROUTER_API_KEY), omniroute = the same through your OmniRoute gateway "
+                            "(OMNIROUTE_URL, OMNIROUTE_API_KEY). Default: from the profile")
         p.add_argument("--ai-scout", action=argparse.BooleanOptionalAction, default=None,
                        help="openrouter: also look through the whole recording for sights worth a shot (more requests)")
         p.add_argument("--ai-model", help="openrouter: the model, e.g. anthropic/claude-haiku-5.5 (default: from the profile)")

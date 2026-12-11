@@ -6,6 +6,7 @@ import math
 import os
 import struct
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -472,6 +473,35 @@ def test_ai_openrouter_aims_the_camera_itself_and_bad_answers_are_ignored(scenes
     assert "world" not in aiframe.parse_reply(reply, batch[:2], profile, mount, False, 2, 1)[1][2]["ai1a"]   # no log: an ordinary view
     aiframe.apply(reel, scenes, profile, mount, theme, ctx, post=post)
     assert len(seen) == 2                                           # first answer + review; cached after that
+
+
+def test_ai_omniroute_posts_to_the_gateway_with_its_own_key(monkeypatch):
+    import httpx
+    from core import aiframe
+    monkeypatch.setenv("OMNIROUTE_URL", "http://gateway:20128/v1/")
+    monkeypatch.setenv("OMNIROUTE_API_KEY", "omni-key")
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)     # not needed for OmniRoute
+    seen = {}
+
+    def fake_post(url, json, timeout, headers):
+        seen.update(url=url, headers=headers)
+        return SimpleNamespace(status_code=200, json=lambda: {"choices": [{"message": {"content": "ok"}}]}, text="")
+
+    def fake_get(url, headers, timeout):
+        seen.update(models=url)
+        return SimpleNamespace(json=lambda: {"data": [{"id": "auto/vision"}, {"id": "text-only", "architecture": {"input_modalities": ["text"]}}]})
+    monkeypatch.setattr(httpx, "post", fake_post)
+    monkeypatch.setattr(httpx, "get", fake_get)
+    assert aiframe.poster("omniroute")({"model": "auto/vision"}) == "ok"
+    assert seen["url"] == "http://gateway:20128/v1/chat/completions"
+    assert seen["headers"] == {"Authorization": "Bearer omni-key"}
+    models = aiframe.list_models(engine="omniroute")
+    assert seen["models"] == "http://gateway:20128/v1/models"
+    assert [m["id"] for m in models] == ["auto/vision"] and models[0]["prompt_usd_per_m"] is None
+    monkeypatch.delenv("OMNIROUTE_API_KEY")
+    monkeypatch.setattr(aiframe, "PROFILES_DIR", Path("/nonexistent/profiles"))   # no .env either
+    aiframe.poster("omniroute")({})
+    assert seen["headers"] == {}                                # a gateway without a key is fine
 
 
 def test_ai_views_are_described_for_the_model(mount):

@@ -175,7 +175,7 @@ so the shots of a reel are not all framed alike.
 
 ### AI framing
 
-`--ai-framing local|openrouter` (or `ai_framing.engine` in the profile, or the
+`--ai-framing local|openrouter|omniroute` (or `ai_framing.engine` in the profile, or the
 choice in the app's wizard) lets a model pick the framing of every shot. The
 candidates are the theme's own framings plus the ordinary ones other themes
 use for the same scene type; each is rendered as a small still from the middle
@@ -200,6 +200,14 @@ of the shot.
   The stills and the shot list (type, length, view names) are sent to
   OpenRouter; no GPS, IGC or file names. The key is read from
   `OPENROUTER_API_KEY` in the environment or `.env`.
+- `omniroute`: the same director, but the requests go to your own
+  [OmniRoute](https://github.com/diegosouzapw/OmniRoute) gateway (or any
+  OpenAI-compatible router) instead of OpenRouter. The address is
+  `OMNIROUTE_URL` (default `http://localhost:20128/v1`) and the key
+  `OMNIROUTE_API_KEY`, both from the environment or `.env`; the key is left
+  out when it is not set. Set `ai_framing.model` / `--ai-model` to a model id
+  your gateway knows and that accepts pictures (e.g. `auto/vision` or a combo
+  of vision models): the OpenRouter default id will not exist there.
 
 `--ai-model <id>` picks another OpenRouter model for a job and `--ai-reasoning
 <tokens>` (`ai_framing.reasoning_tokens`) lets it think before it answers;
