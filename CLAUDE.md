@@ -11,7 +11,7 @@ editing bay; the judgement is yours.
 ## The loop (never skip a step, never stop at "it rendered")
 
 1. **Survey.** Look at what is there: `studio clips`, `studio pano`, `studio rows`, `studio sheet`
-   (skill `footage-survey`). Read the images. Check audio (speech, loudness), sensors (IGC / GPS / gyro).
+   (skill `footage-survey`). Read the images. Classify the footage's nature (skill `footage-uses`). Check audio (speech, loudness), sensors (IGC / GPS / gyro).
    Footage is read-only; all caches and output live in `work/` (git-ignored).
 2. **Research.** Before concepts, read `knowledge/` for the niche and add to it (skill `trend-research`).
 2b. **Before a shoot** (optional): spawn `shoot-planner` for a script and a shot list of what to record next

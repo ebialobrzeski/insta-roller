@@ -34,7 +34,8 @@ A topic, place or activity (e.g. "second glider flight, thermals", "a day in Alg
    reframing is decided later: say what to keep at which side and what to keep out), duration to record
    (always 2-3x the planned cut: handles for the edit), sound to capture on purpose (room tone, a
    sentence, a 10 s sound-only take), and a fallback if conditions are wrong.
-5. **360-only moments.** At least one shot per piece that works because the camera sees everything: a held
+5. **360-only moments.** Pick from `.claude/skills/footage-uses/SKILL.md` (section 3: what each technique needs at
+   recording time, e.g. stick fully extended for the fake drone, camera low and still for planet transitions). At least one shot per piece that works because the camera sees everything: a held
    direction while the camera turns, a reveal by looking elsewhere, a planet unroll, two directions at once,
    a time-lapse. Say how to record it so it works (e.g. camera still, mount level, subject moving through).
 6. **Checklist** before pressing record: battery and card, lens clean, mode and resolution (highest the

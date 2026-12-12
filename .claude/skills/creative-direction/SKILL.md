@@ -16,6 +16,8 @@ Distinct means a different spine, not a different colour of the same montage. Sp
   planet unrolling).
 - **Place portrait**: one location, three moods (wide, detail, people), natural sound.
 - **Journey**: A -> B with escalating places; ends on the strongest image, not the last chronologically.
+Each concept must name at least one technique that only this footage's nature allows (skill `footage-uses`:
+static centre camera = virtual multi-camera, stick = fake drone, mount = data story / world-held view ...).
 Pick one, state why it beats the others, state what you will *not* include.
 
 ## Reject weak footage

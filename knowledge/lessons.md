@@ -31,3 +31,8 @@
 - Third-party banners and strangers' faces (kids, tourists) are what a critic flags first; tilt up / pitch >= 30 removes both on holiday decks and in museums.
 - Put place labels only where something in frame proves them (banner, landmark), and keep captions out of the lower ~25 % (Reels UI).
 - Critic verdict "reject, recut" on the first cruise montage came from opening on crowds and burying the sea at 10 s: open on the strongest, cleanest image.
+
+## Technique log (technique | footage nature | result | evidence) -- append after every piece
+- world-held view (`world: true`) | glider panel, thermal | not yet used on a final | planned for flight 2, see `work/plans/`
+- planet unroll | any | not yet used on a final | EDL syntax in `reframe-360`; test on a static scenic take first
+- virtual multi-camera | static camera at the centre of a group (seniors' class) | not yet rendered | see `knowledge/collections/zajecia-seniorzy-2026-12-10.md`
