@@ -12,7 +12,7 @@ holds, writes an edit list, renders, watches the result and iterates.
 | --- | --- |
 | `CLAUDE.md` | the creative director's loop and hard rules |
 | `.claude/skills/` | the craft: footage survey, creative direction, 360 reframing, SDK stitching, sound and captions, review loop, trend research |
-| `.claude/agents/` | `critic` (harsh reviewer), `footage-scout`, `trend-researcher` |
+| `.claude/agents/` | `critic` (harsh reviewer), `footage-scout`, `trend-researcher`, `shoot-planner` (script + shot list for new recordings) |
 | `studio/` | the agent's editing bay: `clips`, `pano`, `rows`, `sheet`, `render <edl.json>`, `review <video>` |
 | `core/` | engine: ingest, Media SDK stitch cache, v360 reframing, flight telemetry (IGC + gyro), mounts |
 | `profiles/mounts/` | camera mounts (glider panel, selfie stick, motor-glider canopy) |

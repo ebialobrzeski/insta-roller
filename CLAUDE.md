@@ -14,6 +14,8 @@ editing bay; the judgement is yours.
    (skill `footage-survey`). Read the images. Check audio (speech, loudness), sensors (IGC / GPS / gyro).
    Footage is read-only; all caches and output live in `work/` (git-ignored).
 2. **Research.** Before concepts, read `knowledge/` for the niche and add to it (skill `trend-research`).
+2b. **Before a shoot** (optional): spawn `shoot-planner` for a script and a shot list of what to record next
+   (`work/plans/<name>.md`, ideas backlog in `knowledge/ideas.md`).
 3. **Concepts.** Write 3+ genuinely different concepts per collection (skill `creative-direction`), pick the
    strongest, say why, and **reject weak footage** out loud.
 4. **Edit list.** One JSON per piece (`studio/edl.py` documents it): shots, camera moves, captions, sound.
