@@ -62,8 +62,13 @@ def cmd_render(a):
     work = Path(a.work).resolve()
     plan, ctx = edl_mod.build(e, work, a.source)
     out = Path(e.get("out", "work/pieces/out.mp4")).resolve()
+    if a.source != "sdk":                      # proxy / FFmpeg stitches are for surveys, never a final
+        out = out.with_name(f"{out.stem}.DRAFT{out.suffix}")
     out.parent.mkdir(parents=True, exist_ok=True)
     parts = edl_mod.render_parts(plan, ctx)
+    report = [{"shot": n, "scene": sh.scene_id, **(json.loads(side.read_text(encoding="utf-8")) if (side := p.with_suffix(".prov.json")).exists() else {"source": "unknown"})}
+              for n, (sh, p) in enumerate(zip(plan.shots, parts), 1)]
+    out.with_name(f"{out.stem}.provenance.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     finish.assemble(e, parts, plan, ctx, out, work / "ffmpeg.log")
     print(out)
 
