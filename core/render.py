@@ -5,6 +5,7 @@ reset_rot=1 makes each angle command absolute instead of cumulative.
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import threading
@@ -98,7 +99,7 @@ class Context:
     telemetry: Telemetry | None = None
     levels: dict[str, tuple[float, float]] | None = None    # scene id -> (pitch, roll)
     stitcher: object | None = None                          # core.stitch.Stitcher
-    source: str = "auto"                                    # auto = sharpest files | proxy
+    source: str = "auto"                                    # auto / sdk: the Media SDK stitch, never a substitute | ffmpeg | proxy
 
     def recording(self, rec_id: str) -> Recording:
         return self.recordings.get(rec_id) or self.recordings[""]
@@ -126,13 +127,20 @@ def render_shot(shot: FramedShot, plan: FramingPlan, ctx: Context, handles_s: fl
     level = (ctx.levels or {}).get(shot.scene_id)
 
     start = shot.start_s
-    if ctx.stitcher is not None and ctx.source != "proxy" and "insv" in (rec.kind, *rec.alt):      # full-quality stitch of this span only
+    has_insv = "insv" in (rec.kind, *rec.alt)
+    if ctx.stitcher is not None and ctx.source not in ("proxy", "ffmpeg") and has_insv:      # full-quality stitch of this span only
         cal = ctx.mount.calibration.get("sdk")
         rec = ctx.stitcher.segment(rec.variant("insv"), shot.start_s, shot.duration_s, ctx.log,
                                    cal.stabilize if cal else "none", cal.width if cal else None)
         start = rec.lead_s
+        prov = {"source": "sdk", "parts": rec.prov}
     else:
+        if has_insv and ctx.source in ("auto", "sdk"):          # a final export is never quietly made with a substitute
+            raise RuntimeError(f"{shot.scene_id}: the Media SDK stitcher is not available. Build it (python tools/sdk.py build) "
+                               "or ask for the substitute by name with --source ffmpeg (rough stitch) or --source proxy.")
         rec = rec if ctx.source == "proxy" else rec.best()
+        prov = {"source": "proxy" if ctx.source == "proxy" else ("ffmpeg" if rec.kind == "insv" else rec.kind),
+                "note": "not the Media SDK stitch"}
     source = rec.source_graph(ctx.mount, level)
 
     with_ev = any(abs(k.ev) > 1e-6 for k in [*shot.keyframes, *shot.second])
@@ -146,8 +154,11 @@ def render_shot(shot: FramedShot, plan: FramingPlan, ctx: Context, handles_s: fl
                       profile.encoder, profile.export.model_dump_json(), source, rec.id, *rec.files, with_ev, audio, profile.audio_fade_s,
                       fingerprint(frames) if frames else "", profile.safe_zone.model_dump_json() if frames else "")
     out = shots_dir / f"{key}.mp4"
+    side = out.with_suffix(".prov.json")
     if out.exists():
         out.touch()
+        if not side.exists():
+            side.write_text(json.dumps({**prov, "shot_cached": True, "note": "rendered before provenance was kept"}), encoding="utf-8")
         return out
 
     def pane(frames: list[Keyframe], height: int, projection: str, number: int) -> str:
@@ -189,6 +200,7 @@ def render_shot(shot: FramedShot, plan: FramingPlan, ctx: Context, handles_s: fl
                 *encoder_args(profile.encoder, profile.export), tmp.name],
                log=ctx.log, cwd=shots_dir, stdin=frames or None)
     tmp.replace(out)
+    side.write_text(json.dumps({**prov, "scene": shot.scene_id, "shot_cached": False}), encoding="utf-8")
     return out
 
 
@@ -220,6 +232,11 @@ def render_reel(plan: FramingPlan, ctx: Context, out: Path, progress=print) -> P
         return part
     with ThreadPoolExecutor(max_workers=SHOTS_AT_ONCE) as pool:
         parts = list(pool.map(one, plan.shots))             # in reel order, whichever finished first
+    report = [{"shot": n, "scene": shot.scene_id, **(json.loads(side.read_text(encoding="utf-8")) if (side := p.with_suffix(".prov.json")).exists() else {"source": "unknown"})}
+              for n, (shot, p) in enumerate(zip(plan.shots, parts), 1)]
+    out.with_name(f"{out.stem}.provenance.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+    progress("provenance: " + ", ".join(f"{k} x{n}" for k in sorted({r['source'] for r in report})
+                                         for n in [sum(r['source'] == k for r in report)]))
     listing = ctx.work / f"join_{out.stem}.txt"
     listing.write_text("".join(f"file '{p.as_posix()}'\n" for p in parts), encoding="utf-8")
     out.parent.mkdir(parents=True, exist_ok=True)

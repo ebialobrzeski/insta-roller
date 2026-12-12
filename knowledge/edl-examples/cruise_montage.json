@@ -1,0 +1,137 @@
+{
+ "title": "Sródziemnomorze v3",
+ "out": "work/pieces/cruise_v3.mp4",
+ "folder": "E:/Insta360/Rejs Cunard 2025",
+ "mount": "selfie_stick",
+ "profile": "holiday",
+ "transition_s": 0.8,
+ "quality": 16,
+ "stitch_width": 0,
+ "captions": [
+  {
+   "text": "Jeden rejs.\nCztery miejsca.",
+   "t": 0.2,
+   "dur": 3.0,
+   "y": 0.14,
+   "size": 96
+  },
+  {
+   "text": "Alghero",
+   "t": 3.8,
+   "dur": 3.0,
+   "y": 0.12,
+   "size": 72
+  },
+  {
+   "text": "Muzea Watykańskie",
+   "t": 7.2,
+   "dur": 3.1,
+   "y": 0.12,
+   "size": 72
+  },
+  {
+   "text": "Koloseum",
+   "t": 10.5,
+   "dur": 3.2,
+   "y": 0.12,
+   "size": 72
+  },
+  {
+   "text": "Park Güell, Barcelona",
+   "t": 14.1,
+   "dur": 3.2,
+   "y": 0.12,
+   "size": 72
+  }
+ ],
+ "shots": [
+  {
+   "id": "cove",
+   "rec": 79,
+   "t0": 26,
+   "dur": 3.6,
+   "views": [
+    {
+     "yaw": -30,
+     "pitch": -8,
+     "fov": 105,
+     "safe_zone": false
+    }
+   ]
+  },
+  {
+   "id": "cliff",
+   "rec": 76,
+   "t0": 30,
+   "dur": 3.4,
+   "views": [
+    {
+     "yaw": 40,
+     "pitch": 42,
+     "fov": 105,
+     "safe_zone": false
+    },
+    {
+     "yaw": 62,
+     "pitch": 58,
+     "fov": 100,
+     "safe_zone": false
+    }
+   ]
+  },
+  {
+   "id": "maps",
+   "rec": 10,
+   "t0": 12,
+   "dur": 3.4,
+   "views": [
+    {
+     "yaw": 0,
+     "pitch": 28,
+     "fov": 105,
+     "safe_zone": false
+    },
+    {
+     "yaw": 0,
+     "pitch": 70,
+     "fov": 100,
+     "safe_zone": false
+    }
+   ]
+  },
+  {
+   "id": "colosseum",
+   "rec": 45,
+   "t0": 8,
+   "dur": 3.6,
+   "views": [
+    {
+     "yaw": -40,
+     "pitch": 14,
+     "fov": 105,
+     "safe_zone": false
+    },
+    {
+     "yaw": 40,
+     "pitch": 14,
+     "fov": 105,
+     "safe_zone": false
+    }
+   ]
+  },
+  {
+   "id": "guell",
+   "rec": 102,
+   "t0": 8,
+   "dur": 3.4,
+   "views": [
+    {
+     "yaw": -25,
+     "pitch": 5,
+     "fov": 110,
+     "safe_zone": false
+    }
+   ]
+  }
+ ]
+}

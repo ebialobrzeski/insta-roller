@@ -1,0 +1,170 @@
+{
+ "title": "Wyciagarka v7",
+ "out": "work/pieces/flight_launch_v7.mp4",
+ "folder": "C:/Users/emil8/Desktop/20260623",
+ "mount": "glider_panel",
+ "profile": "flight",
+ "telemetry": "work/flight/telemetry.json",
+ "transition_s": 1.2,
+ "quality": 16,
+ "shots": [
+  {
+   "id": "teaser",
+   "t0": 868,
+   "dur": 1.6,
+   "views": [
+    {
+     "yaw": 78,
+     "pitch": 8,
+     "fov": 92
+    }
+   ],
+   "audio": {
+    "mute": true
+   }
+  },
+  {
+   "id": "roll",
+   "t0": 846,
+   "dur": 6.5,
+   "views": [
+    {
+     "yaw": 76,
+     "pitch": 6,
+     "fov": 92
+    },
+    {
+     "yaw": 84,
+     "pitch": 10,
+     "fov": 88
+    }
+   ]
+  },
+  {
+   "id": "pilot",
+   "t0": 858,
+   "dur": 2.0,
+   "views": [
+    {
+     "yaw": 180,
+     "pitch": 8,
+     "fov": 82
+    }
+   ]
+  },
+  {
+   "id": "city",
+   "t0": 863,
+   "dur": 5.5,
+   "views": [
+    {
+     "yaw": 78,
+     "pitch": 8,
+     "fov": 94
+    },
+    {
+     "yaw": 86,
+     "pitch": 8,
+     "fov": 100
+    }
+   ]
+  },
+  {
+   "id": "runway",
+   "t0": 898,
+   "dur": 7,
+   "views": [
+    {
+     "yaw": -100,
+     "pitch": -14,
+     "fov": 100
+    },
+    {
+     "yaw": -95,
+     "pitch": -4,
+     "fov": 104
+    }
+   ]
+  },
+  {
+   "id": "cloud",
+   "t0": 4205,
+   "dur": 5,
+   "views": [
+    {
+     "yaw": 0,
+     "pitch": 25,
+     "fov": 100
+    },
+    {
+     "yaw": 12,
+     "pitch": 36,
+     "fov": 90
+    }
+   ]
+  }
+ ],
+ "captions": [
+  {
+   "text": "Jak szybowiec\nstartuje bez silnika?",
+   "t": 0.1,
+   "dur": 3.4,
+   "y": 0.12,
+   "size": 96
+  },
+  {
+   "text": "",
+   "t": 2.2,
+   "dur": 5.2,
+   "y": 0.34,
+   "size": 170,
+   "counter": {
+    "from": 3,
+    "to": 87,
+    "fmt": " km/h",
+    "over": 4.6
+   }
+  },
+  {
+   "text": "Wyciągarka",
+   "t": 8.1,
+   "dur": 2.2,
+   "y": 0.14,
+   "size": 110
+  },
+  {
+   "text": "",
+   "t": 10.5,
+   "dur": 5.0,
+   "y": 0.12,
+   "size": 150,
+   "counter": {
+    "from": 330,
+    "to": 430,
+    "fmt": " m",
+    "over": 4.4
+   }
+  },
+  {
+   "text": "533 m n.p.m.\nbez silnika",
+   "t": 16.0,
+   "dur": 5.8,
+   "y": 0.12,
+   "size": 84
+  },
+  {
+   "text": "1 700 m",
+   "t": 23.0,
+   "dur": 4.4,
+   "y": 0.12,
+   "size": 150
+  },
+  {
+   "text": "start: wyciągarka · lot: 2 godziny",
+   "t": 23.6,
+   "dur": 3.8,
+   "y": 0.7,
+   "size": 58
+  }
+ ]
+}

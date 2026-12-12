@@ -24,3 +24,6 @@ stitcher/build/
 
 # Packaged stitcher + SDK runtime (private use only)
 dist/
+
+# Licensed music dropped in by the user (never commit)
+music/

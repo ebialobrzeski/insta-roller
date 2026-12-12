@@ -156,15 +156,16 @@ class Job:
             recordings[""] = self.recordings[0]
         stitcher = None
         exe = stitch.find_exe()
-        if self.args.source == "sdk" and exe is None:
-            sys.exit("--source sdk needs the stitcher: build stitcher/ or set INSTA_ROLLER_STITCHER.")
+        if self.args.source in ("auto", "sdk") and exe is None and any("insv" in (r.kind, *r.alt) for r in recordings.values()):
+            sys.exit(f"--source {self.args.source} needs the Media SDK stitcher and it is not built: run `python tools/sdk.py build` "
+                     "(or set INSTA_ROLLER_STITCHER). A rough FFmpeg stitch or the proxy is used only when asked for: --source ffmpeg / proxy.")
         if exe is not None and self.args.source in ("auto", "sdk"):
             stitcher = stitch.Stitcher(exe, self.work / "stitched", self.args.cache_gb,
                                        local_sources=self.args.copy_local)
         from . import holiday                   # scene id -> the tilt (and nose) found for it, any kind of job
         levels = holiday.levels(self, scenes) or None
         return render.Context(recordings, self.mount, self.profile, self.work, self.log, tele, levels,
-                              stitcher, "proxy" if self.args.source == "proxy" else "auto")
+                              stitcher, self.args.source)
 
 
 def _engine_off(job: Job, rec: Recording, start_utc: float) -> float | None:
@@ -577,8 +578,8 @@ def main(argv: list[str] | None = None) -> None:
                        help="seconds added to the synchronised video start time (normally not needed)")
         p.add_argument("--video-start", help="UTC time of the first video frame, ISO format; turns automatic sync off")
         p.add_argument("--source", choices=["auto", "proxy", "sdk", "ffmpeg"], default="auto",
-                       help="auto = Media SDK stitcher when built, else the camera files stitched roughly by FFmpeg; "
-                            "ffmpeg = never the SDK; proxy = LRV only")
+                       help="auto = the Media SDK stitcher, an error when it is not built (no quiet substitute); sdk = the same, said out loud; "
+                            "ffmpeg = rough FFmpeg stitch of the camera files; proxy = LRV only")
         p.add_argument("--overlay", action=argparse.BooleanOptionalAction, default=None,
                        help="flight data overlay on or off (default: from the profile)")
         p.add_argument("--shots", action="store_true", help="run: also export the separate shots")

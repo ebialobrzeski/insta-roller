@@ -36,6 +36,7 @@ class Recording:
     size: tuple[int, int]
     alt: dict[str, "Recording"] = field(default_factory=dict)    # the same take from other files
     lead_s: float = 0.0          # a stitched segment: where the span that was asked for begins in it
+    prov: list = field(default_factory=list)      # a stitched segment: how each part was made (core/stitch.py)
 
     @property
     def duration_s(self) -> float:

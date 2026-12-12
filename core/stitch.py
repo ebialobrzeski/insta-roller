@@ -126,7 +126,12 @@ SHORT_FILE_S = 60.0         # a stabilised clip this short is stitched whole, so
 
 class Stitcher:
     def __init__(self, exe: Path, cache: Path, limit_gb: float = 50.0, width: int = 0,
-                 stabilize: str = "direction-lock", local_sources: bool = False):
+                 stabilize: str = "direction-lock", local_sources: bool = False,
+                 stitch_type: str = "ai", bitrate: str = "120M"):
+        # Quality is explicit, never the encoder's default: the stitched file is only an intermediate
+        # (reframing follows), so it is made generously. `ai` is the SDK's best stitch; compared on
+        # real footage in docs/stitch-audit.md.
+        self.quality = ["--stitch-type", stitch_type, "--bitrate", bitrate]
         self.exe, self.cache, self.limit = Path(exe), Path(cache).resolve(), limit_gb * 1e9
         self.width, self.stabilize, self.local_sources = width, stabilize, local_sources
         self.wanted: dict[Path, float] = {}             # camera file -> the latest moment a shot needs from it
@@ -148,11 +153,14 @@ class Stitcher:
             return self.locks.setdefault(name, threading.Lock())
 
     def _options(self, stabilize: str, width: int) -> list[str]:
-        return ["--stabilize", stabilize] + (["--width", str(width), "--height", str(width // 2)] if width else [])
+        return ["--stabilize", stabilize, *self.quality] + (["--width", str(width), "--height", str(width // 2)] if width else [])
 
     def _part(self, path: Path, length: float, start_s: float, duration_s: float, stabilize: str, width: int,
-              log: Path) -> tuple[Path, float]:
-        """(stitched file, where the span begins in it) for a span inside one camera file."""
+              log: Path, trace: list | None = None) -> tuple[Path, float]:
+        """(stitched file, where the span begins in it) for a span inside one camera file.
+        `trace` gets one line of provenance: which route made the picture and whether it was already in the cache."""
+        trace = trace if trace is not None else []
+        how = {"file": path.name, "span_s": [round(start_s, 3), round(duration_s, 3)], "stabilize": stabilize, "width": width or "native"}
         source = localize(path, self.cache / "sources", self.limit) if self.local_sources else path
         end = start_s + duration_s
         if stabilize == "none":                         # nothing depends on the clock: cut exactly the span
@@ -163,18 +171,21 @@ class Stitcher:
                 b = length
         whole = a < 0.02 and b > length - 0.05
         if not whole and b - a > duration_s * FRAMES_COST:      # a short span late in a long stabilised file
-            out = self.cache / f"{fingerprint(path, f'{start_s:.3f}', f'{duration_s:.3f}', width, stabilize)}.mp4"
+            out = self.cache / f"{fingerprint(path, f'{start_s:.3f}', f'{duration_s:.3f}', width, stabilize, *self.quality)}.mp4"
             with self._lock(out.name):
-                if not out.exists():
+                hit = out.exists()
+                if not hit:
                     self._run(source, out, log, ["--start-ms", str(int(round(start_s * 1000))),
                                                  "--duration-ms", str(int(round(duration_s * 1000))),
                                                  *self._options(stabilize, width)], duration_s)
+            trace.append({**how, "route": "sdk-frames", "cache_hit": hit, "stitched": out.name})
             return out, 0.0
-        family = fingerprint(path, width, stabilize, "from the start" if a < 0.02 else f"{a:.3f}")
+        family = fingerprint(path, width, stabilize, *self.quality, "from the start" if a < 0.02 else f"{a:.3f}")
         with self._lock(family):
             for have in self.cache.glob(f"{family}_*.mp4"):          # one that reaches far enough is as good
                 reach = have.stem.rsplit("_", 1)[1]
                 if reach.isdigit() and int(reach) >= int(round(b * 1000)) - 20:
+                    trace.append({**how, "route": "sdk-export", "cache_hit": True, "stitched": have.name})
                     return have, self._lead(have, a, int(reach) / 1000, start_s)
             out = self.cache / f"{family}_{int(round(b * 1000))}.mp4"
             if whole:
@@ -188,13 +199,15 @@ class Stitcher:
                 except RuntimeError as error:           # an unusual file: the slow way still works
                     with open(log, "a", encoding="utf-8") as f:
                         f.write(f"    quick stitch failed ({str(error)[:200]}), stitching frame by frame\n")
-                    out = self.cache / f"{fingerprint(path, f'{start_s:.3f}', f'{duration_s:.3f}', width, stabilize)}.mp4"
+                    out = self.cache / f"{fingerprint(path, f'{start_s:.3f}', f'{duration_s:.3f}', width, stabilize, *self.quality)}.mp4"
                     self._run(source, out, log, ["--start-ms", str(int(round(start_s * 1000))),
                                                  "--duration-ms", str(int(round(duration_s * 1000))),
                                                  *self._options(stabilize, width)], duration_s)
+                    trace.append({**how, "route": "sdk-frames", "cache_hit": False, "stitched": out.name, "note": "quick cut failed"})
                     return out, 0.0
                 finally:
                     short.unlink(missing_ok=True)
+            trace.append({**how, "route": "sdk-export", "cache_hit": False, "stitched": out.name, "cut_s": [round(a, 3), round(b, 3)]})
             return out, self._lead(out, a, b, start_s)
 
     @staticmethod
@@ -227,11 +240,11 @@ class Stitcher:
         The span begins `lead_s` into that recording: the stitched file may hold more than was asked."""
         self.cache.mkdir(parents=True, exist_ok=True)
         stabilize, width = stabilize or self.stabilize, width or self.width
-        parts, offset = [], 0.0
+        parts, offset, trace = [], 0.0, []
         for path, length in zip(rec.files, rec.durations):           # a span may cross a file boundary
             a, b = max(start_s, offset), min(start_s + duration_s, offset + length)
             if b - a > 0.02:
-                parts.append((*self._part(path, length, a - offset, b - a, stabilize, width, log), b - a))
+                parts.append((*self._part(path, length, a - offset, b - a, stabilize, width, log, trace), b - a))
             offset += length
         if not parts:
             raise RuntimeError(f"span {start_s:.1f}s+{duration_s:.1f}s lies outside recording {rec.id}")
@@ -258,6 +271,7 @@ class Stitcher:
         info = ffmpeg.probe(out)
         made = Recording(f"{rec.id}_{out.stem}", "sdk", [out], [info.duration_s], None, info.video_sizes[0])
         made.lead_s = lead
+        made.prov = trace
         return made
 
 

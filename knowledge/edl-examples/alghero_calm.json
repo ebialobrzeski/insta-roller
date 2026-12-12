@@ -1,0 +1,81 @@
+{
+ "title": "Alghero v3",
+ "out": "work/pieces/alghero_v3.mp4",
+ "folder": "E:/Insta360/Rejs Cunard 2025",
+ "mount": "selfie_stick",
+ "profile": "holiday",
+ "transition_s": 1.2,
+ "quality": 16,
+ "stitch_width": 0,
+ "captions": [
+  {
+   "text": "Alghero, Sardynia",
+   "t": 0.1,
+   "dur": 3.6,
+   "y": 0.12,
+   "size": 96
+  }
+ ],
+ "shots": [
+  {
+   "id": "cove_pan",
+   "rec": 79,
+   "t0": 6,
+   "dur": 5,
+   "views": [
+    {
+     "yaw": -2,
+     "pitch": -6,
+     "fov": 105,
+     "safe_zone": false
+    },
+    {
+     "yaw": 20,
+     "pitch": -8,
+     "fov": 105,
+     "safe_zone": false
+    }
+   ]
+  },
+  {
+   "id": "cliff_up",
+   "rec": 76,
+   "t0": 44,
+   "dur": 4.5,
+   "views": [
+    {
+     "yaw": 50,
+     "pitch": 34,
+     "fov": 105,
+     "safe_zone": false
+    },
+    {
+     "yaw": 55,
+     "pitch": 54,
+     "fov": 95,
+     "safe_zone": false
+    }
+   ]
+  },
+  {
+   "id": "tower",
+   "rec": 79,
+   "t0": 38,
+   "dur": 5,
+   "views": [
+    {
+     "yaw": 14,
+     "pitch": 2,
+     "fov": 100,
+     "safe_zone": false
+    },
+    {
+     "yaw": 0,
+     "pitch": -4,
+     "fov": 100,
+     "safe_zone": false
+    }
+   ]
+  }
+ ]
+}

@@ -7,7 +7,7 @@ name = "insta-roller"
 version = "0.1.0"
 description = "Automatic reframing and editing of Insta360 X5 footage"
 requires-python = ">=3.11"
-dependencies = ["pydantic>=2.6", "pyyaml>=6", "numpy>=1.26", "pillow>=10.1"]
+dependencies = ["pydantic>=2.6", "pyyaml>=6", "numpy>=1.26", "pillow>=10.1", "imageio-ffmpeg>=0.5"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
@@ -15,17 +15,15 @@ ffmpeg = ["imageio-ffmpeg>=0.5"]
 # On Windows the DirectML build of onnxruntime: the same module, and face detection runs on the graphics card.
 faces = ["insightface", "onnxruntime-directml; sys_platform == 'win32'", "onnxruntime; sys_platform != 'win32'"]
 ai = ["onnxruntime-directml; sys_platform == 'win32'", "onnxruntime; sys_platform != 'win32'", "tokenizers", "pillow", "httpx"]
-app = ["fastapi", "uvicorn", "httpx", "pywebview>=5", "pystray"]
+studio = ["opencv-python-headless", "faster-whisper", "librosa", "soundfile"]
 
 [project.scripts]
 insta-roller = "core.cli:main"
-insta-roller-app = "app.__main__:main"
+insta-studio = "studio.__main__:main"
 
 [tool.setuptools]
-packages = ["core", "app"]
+packages = ["core", "studio"]
 
-[tool.setuptools.package-data]
-app = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
