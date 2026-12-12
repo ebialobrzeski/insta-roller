@@ -10,6 +10,8 @@ description: How to watch a rendered video with the tools you have, judge it lik
    - **Hook**: is frame 0-1.5 s the strongest thing? text legible, subject in the safe zone?
    - **Obstructions & artefacts**: mounts, hands, lens flare ghosts, seams (look at the sphere edge yaw +-90),
      warped faces, stitched limbs, jitter, horizon tilt that is not intended.
+   - **Third parties**: recognisable strangers' faces (children above all), operator banners and logos, number
+     plates; tilt up, reframe or cut; say what is left for the owner to decide.
    - **Information per shot**: a shot that adds nothing new for >2 s is a cut candidate.
    - **Rhythm**: all shots the same length = template smell.
    - **Text**: size, contrast, overlaps with UI zones, spelling (Polish diacritics render?).
