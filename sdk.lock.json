@@ -1,0 +1,18 @@
+{
+  "_note": "Insta360 Media SDK 3.2.0. No archive carries a licence file and Insta360's SDK agreement bars distributing the SDK on its own, so nothing of it is committed: tools/sdk.py bootstraps it from the vendor archives, checked against these hashes.",
+  "version": "3.2.0",
+  "platforms": {
+    "win64": {
+      "archive": "Windows_CameraSDK-2.2.4_MediaSDK-3.2.0.zip",
+      "sha256": "787b2cfd79bdb82196e344243ede90c9e67e1d456adb72a08af6bf8c76e8d35b",
+      "member": "MediaSDK-3.2.0-20261023_183939-win64_1793004085760.zip",
+      "dir": "sdk/MediaSDK-win64"
+    },
+    "linux64": {
+      "archive": "Linux_CameraSDK-2.2.4_MediaSDK-3.2.0.zip",
+      "sha256": "7c5a58e10467ad5e89c88a3183e5eddd06bae41b2732582386a5f1a72d480688",
+      "member": "MediaSDK-3.2.0-20261026-linux64.tar_1793004103214.gz",
+      "dir": "sdk/MediaSDK-linux64"
+    }
+  }
+}

@@ -21,3 +21,6 @@ people.json
 
 # Stitcher build output (contains the licensed SDK runtime)
 stitcher/build/
+
+# Packaged stitcher + SDK runtime (private use only)
+dist/
